@@ -410,6 +410,9 @@ body.editing .ed-cur,body.editing .ed-cur:hover{outline:2px solid #B24A63;outlin
 .lg{position:fixed;inset:0;z-index:260;background:rgba(59,52,65,.45);display:grid;place-items:center;padding:20px}
 .lg form{width:min(420px,100%);background:#fff;border-radius:28px;padding:30px 28px;display:grid;gap:16px;box-shadow:0 40px 90px -40px rgba(59,52,65,.8)}
 .lg h3{font-size:22px;font-weight:900}
+.suplock{display:grid;gap:12px;max-width:460px;margin:0 0 28px;padding:22px;background:#fff;border:1px dashed var(--acc-d);border-radius:22px}
+.suplock h3{font-size:18px;font-weight:900}
+.supform{display:grid;gap:12px}
 .pwbox{display:grid;gap:14px;max-width:420px;margin:0 0 24px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:22px}
 
 /* 푸터(편집 가능) */
@@ -828,6 +831,7 @@ body.editing .ed-cur,body.editing .ed-cur:hover{outline:2px solid #B24A63;outlin
         <button class="btn line" id="admcp" type="button">표 복사</button>
         <button class="btn line" id="admcsv" type="button">엑셀(CSV) 다운로드</button>
         <button class="btn line" id="admpw" type="button" hidden>비밀번호 변경</button>
+        <button class="btn line" id="admspw" type="button" hidden>최고관리자 비밀번호 변경</button>
         <button class="btn line" id="admout" type="button" hidden>로그아웃</button>
         <button class="btn" id="admclose" type="button">닫기</button>
       </div>
@@ -838,13 +842,22 @@ body.editing .ed-cur,body.editing .ed-cur:hover{outline:2px solid #B24A63;outlin
       <label class="f" for="pw-new"><span>새 비밀번호 (8자 이상)</span><input type="password" id="pw-new" autocomplete="new-password"></label>
       <div class="fact" style="margin:0"><button type="submit" class="btn acc">변경하기</button><button type="button" class="btn line" id="pw-x">취소</button></div>
     </form>
+    <div class="suplock" id="suplock" hidden>
+      <h3>홈페이지 수정 (최고관리자 전용)</h3>
+      <p class="fednote">홈페이지 글 편집과 하단 편집은 최고관리자만 할 수 있어요. 신청 내역 확인은 지금 로그인으로 충분합니다.</p>
+      <form id="supform" class="supform" novalidate>
+        <label class="f" for="sup-pw"><span>최고관리자 비밀번호</span><input type="password" id="sup-pw" autocomplete="off"></label>
+        <button type="submit" class="btn acc" id="sup-go">인증하기</button>
+      </form>
+      <p class="err" id="sup-err" role="alert"></p>
+    </div>
     <section class="fed" id="textedit" style="margin:0 0 28px;padding-top:0;border-top:0" aria-labelledby="tet">
       <h3 id="tet">홈페이지 글 편집</h3>
       <p class="fednote">편집을 시작하면 홈페이지에서 고치고 싶은 글을 바로 눌러 수정할 수 있어요. 글자 크기, 색, 굵게도 바꿀 수 있고, 저장하면 모든 방문자에게 반영됩니다. 글 위치와 배치는 그대로예요.</p>
       <div class="fact" style="margin-top:0"><button type="button" class="btn acc" id="te-start">글 편집 시작</button><button type="button" class="btn line" id="te-clear">수정한 글 모두 원래대로</button><span id="te-msg" role="status"></span></div>
     </section>
     <div class="tbl"><table><thead><tr><th>접수</th><th>이름</th><th>연락처</th><th>참여 방식</th><th>신청 프로그램</th><th>진단</th><th>장소</th><th>희망일</th><th>고민</th><th>상태</th></tr></thead><tbody id="admbody"></tbody></table></div>
-    <section class="fed" aria-labelledby="fedt">
+    <section class="fed" id="fedsec" aria-labelledby="fedt">
       <h3 id="fedt">하단(푸터) 편집</h3>
       <p class="fednote">파워포인트처럼 끌어서 옮기고, 모서리를 잡아 크기를 바꾸고, 글자를 더블클릭하면 바로 고칠 수 있어요. 저장하면 사이트 맨 아래에 반영됩니다.</p>
       <div class="fbar" role="toolbar" aria-label="푸터 편집 도구">
@@ -918,6 +931,9 @@ body.editing .ed-cur,body.editing .ed-cur:hover{outline:2px solid #B24A63;outlin
   window.INNERFIT_BACKEND={
     get:function(){return {db:db,user:user}},
     authed:function(){return !!tok},
+    isSuper:function(){return tok?rpc('innerfit_is_super',{p_token:tok}):Promise.resolve(false)},
+    loginSuper:function(pw){return authed('innerfit_login_super',{p_pw:pw}).then(function(r){return r==='locked'?'locked':(r==='ok'?'ok':'bad')})},
+    changeSuperPw:function(o,n){return authed('innerfit_change_super_pw',{p_old:o,p_new:n})},
     login:function(pw){return rpc('innerfit_login',{p_pw:pw}).then(function(r){if(r==='locked')return 'locked';if(!r)return 'bad';setTok(r);return 'ok'})},
     logout:function(){var t=tok;setTok('');return t?rpc('innerfit_logout',{p_token:t}).catch(function(){}):Promise.resolve()},
     changePw:function(o,n){return authed('innerfit_change_pw',{p_old:o,p_new:n})}
@@ -1053,17 +1069,44 @@ $$('.kc').forEach(function(c){c.style.cursor='pointer';c.addEventListener('click
       else lge.textContent='비밀번호가 맞지 않아요.';
     },function(){go.disabled=false;lge.textContent='연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'});
   });
+  var sup=$('#suplock'),tx=$('#textedit'),fs=$('#fedsec'),supE=$('#sup-err'),isSup=!B;
+  function applySuper(){
+    if(!B){sup.hidden=true;return}
+    sup.hidden=isSup;tx.hidden=!isSup;fs.hidden=!isSup;$('#admspw').hidden=!isSup;
+  }
+  function checkSuper(){
+    if(!B)return;
+    isSup=false;applySuper();
+    B.isSuper().then(function(v){isSup=!!v;applySuper()},function(){});
+  }
+  document.addEventListener('adm-open',checkSuper);
+  $('#supform').addEventListener('submit',function(e){
+    e.preventDefault();
+    var pw=$('#sup-pw').value;if(!pw){supE.textContent='비밀번호를 입력해 주세요.';return}
+    var go=$('#sup-go');go.disabled=true;supE.textContent='확인 중…';
+    B.loginSuper(pw).then(function(r){
+      go.disabled=false;
+      if(r==='ok'){$('#sup-pw').value='';supE.textContent='';isSup=true;applySuper()}
+      else if(r==='locked')supE.textContent='시도가 너무 많아요. 10분 뒤에 다시 해 주세요.';
+      else supE.textContent='최고관리자 비밀번호가 맞지 않아요.';
+    },function(){go.disabled=false;supE.textContent='인증하지 못했어요. 다시 로그인해 주세요.'});
+  });
+  applySuper();
   if(B){
+    $('#admspw').addEventListener('click',function(){
+      pwb.dataset.mode=pwb.dataset.mode==='super'&&!pwb.hidden?'':'super';pwb.hidden=pwb.dataset.mode!=='super';
+      $('#pw-old').value='';$('#pw-new').value='';
+    });
     $('#admout').hidden=false;$('#admpw').hidden=false;
     $('#admout').addEventListener('click',function(){B.logout().then(function(){adm.hidden=true;document.body.style.overflow=''})});
-    $('#admpw').addEventListener('click',function(){pwb.hidden=!pwb.hidden});
+    $('#admpw').addEventListener('click',function(){pwb.dataset.mode='';pwb.hidden=!pwb.hidden});
     $('#pw-x').addEventListener('click',function(){pwb.hidden=true});
     pwb.addEventListener('submit',function(e){
       e.preventDefault();
       var o=$('#pw-old').value,n=$('#pw-new').value;
       if(n.length<8){msg.textContent='새 비밀번호는 8자 이상으로 해 주세요.';return}
-      B.changePw(o,n).then(function(ok){
-        if(ok){msg.textContent='비밀번호를 바꿨어요.';pwb.hidden=true;$('#pw-old').value='';$('#pw-new').value=''}
+      (pwb.dataset.mode==='super'?B.changeSuperPw(o,n):B.changePw(o,n)).then(function(ok){
+        if(ok){msg.textContent=(pwb.dataset.mode==='super'?'최고관리자 ':'')+'비밀번호를 바꿨어요.';pwb.hidden=true;$('#pw-old').value='';$('#pw-new').value=''}
         else msg.textContent='현재 비밀번호가 맞지 않아요.';
       },function(){msg.textContent='비밀번호를 바꾸지 못했어요. 다시 로그인해 주세요.'});
     });

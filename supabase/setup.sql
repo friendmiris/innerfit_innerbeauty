@@ -26,3 +26,7 @@ revoke all on public.innerfit_applications, public.innerfit_site, public.innerfi
 -- innerfit_apps, innerfit_set_status, innerfit_site_set, innerfit_change_pw)은 Supabase 프로젝트의
 -- 마이그레이션 "innerfit_site_setup"에 들어 있습니다. 비밀번호는 bcrypt 해시로만 저장됩니다.
 -- 최초 비밀번호 지정 예: insert into public.innerfit_admin(id,pw_hash) values (1, extensions.crypt('새비밀번호', extensions.gen_salt('bf')));
+
+-- 최고관리자(홈페이지 글/푸터 수정 전용): innerfit_admin id=2 에 별도 비밀번호 해시 저장,
+-- innerfit_sessions.is_super, innerfit_login_super / innerfit_is_super / innerfit_change_super_pw,
+-- innerfit_site_set 은 is_super 세션만 허용. (마이그레이션 "innerfit_super_admin")
